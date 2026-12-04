@@ -12,6 +12,12 @@ const hulkMoves = [
 ];
 const comboBeats=[{phase:.29,damage:24},{phase:.53,damage:32},{phase:.78,damage:68}];
 
+function leapPoint(from,surface,clearance,height,t){
+  const point=from.map((v,i)=>v+(surface[i]+(i===2?clearance:0)-v)*t);
+  point[2]+=4*height*t*(1-t);
+  return point;
+}
+
 export function createHulkCombat(ops) {
   const toss=createOfficerThrow(ops);
   let action = null;
@@ -19,14 +25,16 @@ export function createHulkCombat(ops) {
   let nextMove=null,nextThrow=0;
   function clear(){
     toss.cancel();
-    if(action?.approaching)ops.stop(action.hero.ped,hulkDictionary,'kyle_run');
-    if(action?.move.clip==='leap_smash'){
+    const hero=action?.hero;
+    const owned=hero && (!ops.owns || ops.owns(hero));
+    if(owned && action.approaching)ops.stop(hero.ped,hulkDictionary,'kyle_run');
+    if(owned && action.move.clip==='leap_smash'){
       const activeClip=action.leap?.punchStarted!=null?'landing_punch':'leap_smash';
       ops.stop?.(action.hero.ped,hulkDictionary,activeClip);
       action.hero.target=null; // The next combat decision resumes the native chase.
     }
     const jump=action?.leap;
-    if(jump?.held){
+    if(owned && jump?.held){
       const ped=action.hero.ped;
       if(jump.landed){
         const at=ops.position(ped);
@@ -134,6 +142,19 @@ export function createHulkCombat(ops) {
     wave.previous=radius;
     if(radius===23){action.wave=null;action.hit=true;}
   }
+  function chooseLeapHeight(ped,from,surface,clearance){
+    if(!ops.clearLeapStep)return leapHeight;
+    for(const height of [leapHeight,20,12,7,4]){
+      let previous=from;
+      for(let i=1;i<=12;i++){
+        const next=leapPoint(from,surface,clearance,height,i/12);
+        if(!ops.clearLeapStep(ped,previous,next))break;
+        if(i===12)return height;
+        previous=next;
+      }
+    }
+    return 0;
+  }
   function advanceLeap(now,alive,at,dt) {
     const {hero,leap:jump}=action;
     const elapsed=now-jump.started;
@@ -161,16 +182,12 @@ export function createHulkCombat(ops) {
       jump.retried=true;
       if(ops.play(hero.ped,hulkDictionary,'landing_punch',punchMs))jump.punchStarted=now;
     }
-    if(t<1){
-      const next=jump.from.map((v,i)=>v+(surface[i]+(i===2?jump.clearance:0)-v)*t);
-      next[2]+=4*leapHeight*t*(1-t);
-      ops.moveTo(hero.ped,next);
-      return;
-    }
     const standingZ=surface[2]+jump.clearance;
     if(!jump.landed){
-      jump.landed=true;
-      ops.moveTo(hero.ped,[surface[0],surface[1],standingZ]);
+      const next=leapPoint(jump.from,surface,jump.clearance,jump.height,t);
+      if(ops.clearLeapStep && !ops.clearLeapStep(hero.ped,at,next)){clear();return;}
+      ops.moveTo(hero.ped,next);
+      jump.landed=t===1;
       return;
     }
     if(phase===null || phase<0.24 || phase>0.90){
@@ -185,7 +202,7 @@ export function createHulkCombat(ops) {
     const separation=fist[2]-target[2];
     const crossed=jump.prevSeparation>0 && separation<=0 && separation>=-0.35;
     jump.prevSeparation=contact?separation:null;
-    if(jump.peak>leapHeight*0.6 && contact && (Math.abs(separation)<=0.14 || crossed)){
+    if(jump.peak>jump.height*0.6 && contact && (Math.abs(separation)<=0.14 || crossed)){
       if(jump.car)ops.crush(jump.car);
       action.hit=true;
       impact(hero,contact,alive,12,125,22);
@@ -261,7 +278,9 @@ export function createHulkCombat(ops) {
           if(landing)surface=[landing[0],landing[1],landing[2]-clearance];
         }
         if(!surface){clear();return;}
-        action.leap={from:at,car:lockedCar,surface,clearance,started:now,punchStarted:null,peak:0,held:true,landed:false};
+        const height=chooseLeapHeight(hero.ped,at,surface,clearance);
+        if(!height){clear();return;}
+        action.leap={from:at,car:lockedCar,surface,clearance,height,started:now,punchStarted:null,peak:0,held:true,landed:false};
         ops.hold(hero.ped,true);
         ops.report?.({type:'leap_target',target:lockedCar?'patrol car':'ground',vehicle:lockedCar?.id,model:lockedCar?.model});
         advanceLeap(now,alive,at,dt);

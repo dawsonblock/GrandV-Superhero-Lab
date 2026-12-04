@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHulkCombat} from './arena_hulk.mjs';
 
-function stage() {
+function stage(extraOps={}) {
   const hero={ped:1,team:'Heroes'},enemy={ped:2,team:'Police'},ally={ped:3,team:'Heroes'};
   const points=[[0,0,0],[2,0,0],[1,0,0]], hits=[], waves=[], leaps=[], clips=[];
   const state={grounded:true,phase:null,punchPhase:null,loaded:true,landing:true,canMove:true,car:null,roof:null,fistOffset:0};
@@ -19,7 +19,7 @@ function stage() {
     groundStep:(ped,at,[dx,dy],step)=>state.canMove?(points[ped-1]=[at[0]+dx*step,at[1]+dy*step,at[2]]):at,
     clearHit:()=>!state.blocked,drawWave:(at,r)=>rings.push(r),
     strike:(at,target,damage,force,lift)=>{hits.push([target.ped,damage]);forces.push([force,lift]);},
-    shockwave:(at,r)=>waves.push(r)});
+    shockwave:(at,r)=>waves.push(r),...extraOps});
   return {hero,enemy,alive:[hero,enemy,ally],points,hits,waves,leaps,clips,state,combat,crushed,events,rings,forces};
 }
 test('hook requires its own playing clip, contact frame and melee range',()=>{
@@ -155,5 +155,16 @@ test('Kyle never drives his boots through the street to align an unreachable han
     if(exit==='elimination')f.combat.tick(3350,[f.enemy]);
     assert.equal(f.state.held,false);
     assert.ok(f.points[0][2]>=0,'standing clearance must be restored before physics resumes');
+  }
+});
+
+
+test('Kyle lowers the arc beneath an overpass and cancels a leap with no clear path',()=>{
+  for(const ceiling of [16,2]){
+    const f=stage({clearLeapStep:(_ped,a,b)=>Math.max(a[2],b[2])<ceiling});
+    f.combat.start(f.hero,f.enemy,2,0);f.state.phase=.24;
+    f.combat.tick(560,f.alive);f.combat.tick(1660,f.alive);
+    if(ceiling===2){assert.equal(f.combat.jumpView(),undefined);assert.equal(f.leaps.length,0);}
+    else{assert.equal(f.combat.jumpView().height,12);assert.equal(f.points[0][2],12);}
   }
 });

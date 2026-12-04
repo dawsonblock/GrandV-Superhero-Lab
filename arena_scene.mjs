@@ -387,7 +387,7 @@ export function createArenaScene(call, api, scratch, writeCameraName, floatBits,
   const ownedOfficer=f=>api.exists(f.ped) && api.modelOf(f.ped)===f.actualModel && api.isMission(f.ped);
   const attached=(hero,f)=>!!int('IS_ENTITY_ATTACHED_TO_ENTITY',[f.ped,hero.ped]);
   const hulk=createHulkCombat({
-    position,velocityOf,attached,
+    position,velocityOf,attached,owns:ownedOfficer,
     available:f=>ownedOfficer(f) && !api.dead(f.ped) && !int('IS_PED_IN_ANY_VEHICLE',[f.ped,0]),
     torso(id){
       const p=position(id),bone=vector('GET_PED_BONE_COORDS',[id,0x60f0,0,0,0]);
@@ -408,6 +408,11 @@ export function createArenaScene(call, api, scratch, writeCameraName, floatBits,
       velocity(f.ped,...impulse);
     },
     patrolTarget,roofPoint,ground,
+    clearLeapStep(ped,a,b){
+      if(distance(a,b)<.01)return true;
+      // Clear the torso and head of the 13-foot rig against map geometry and props.
+      return [.15,2.5].every(dz=>!api.raycast([a[0],a[1],a[2]+dz],[b[0],b[1],b[2]+dz],ped,17));
+    },
     fist:ped=>vector('GET_PED_BONE_COORDS',[ped,0xdead,0.075,0,0]),
     feetHeight:ped=>Math.min(...[0x3779,0xcc4d].map(bone=>vector('GET_PED_BONE_COORDS',[ped,bone,0,0,0])[2])),
     hold(ped,enabled){

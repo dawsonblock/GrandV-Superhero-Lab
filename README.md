@@ -95,7 +95,7 @@ You can also double-click the same file in Finder. Keep its Terminal window open
 | **Wonder Woman** | Closes distance in sprint bursts, changes direction around obstacles, and uses the Lasso of Truth, a bracelet shockwave and a leaping slam. |
 | **Jacked Kyle** | A 13-foot fighter with a custom body and animation dictionary. His moves include a heavy hook, thunderclap, seismic stomp, cruiser-targeting leap, three-hit combo and officer throw. Requires both Kyle packs. |
 
-Kyle tracks a cruiser during his leap and checks his animated fist against the roof before it takes damage. On landing, the controller restores standing clearance before physics takes over. A missed or interrupted punch can end without a shockwave.
+Kyle checks his arc for bridges and other obstacles, lowers his jump when space is tight, tracks a cruiser during his leap and checks his animated fist against the roof before it takes damage. On landing, the controller restores standing clearance before physics takes over. A missed or interrupted punch can end without a shockwave.
 
 Powers interact with bystanders and nearby physics objects. The scoreboard tracks staged civilian casualties, wrecked vehicles, displaced props and collapsed crate stacks. The set dressing varies by matchup. Buildings keep their original geometry.
 
