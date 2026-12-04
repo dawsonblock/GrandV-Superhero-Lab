@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Superhero Arena · GrandV</title>
+<style>body{background:#101823;color:#eef3f8;font:16px/1.5 system-ui;max-width:42rem;margin:14vh auto;padding:0 24px}h1{font-size:2.2rem}progress{width:18rem}button{font:inherit}</style>
+<h1>Superhero Arena</h1><p id="fighters">Batman · Superman · Wonder Woman</p><p id="status" role="status">Opening your local arena…</p><progress></progress>
+<script src="/arena-graphics.js"></script><script src="/b/8b0b5899ed/userdata_persistence.js"></script><script src="/mod_storage.js"></script><script type="module">
+const status=document.querySelector('#status');
+async function get(url){const res=await fetch(url);if(!res.ok)throw Error('Could not read '+url);return res;}
+async function digest(blob){const buf=await blob.arrayBuffer();const hash=await crypto.subtle.digest('SHA-256',buf);return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');}
+try{
+ const heroes=await (await get('/arena-files/roster.json')).json();
+ document.querySelector('#fighters').textContent=heroes.map(h=>h.name).join(' · ');
+ const packages=await (await get('/arena-files/mounts.json')).json();
+ for(const h of packages){
+   const record=await GTAUserMods.get(h.id);
+   if(record?.models?.[0]===h.model && record.adaptedDlc?.size===h.bytes)continue;
+   status.textContent='Installing '+h.name+' in this browser…';
+   const path='/arena-files/'+h.key;
+   const fields=await (await get(path+'.json')).json(),dlc=await (await get(path+'.rpf')).blob(),zip=await (await get(path+'.zip')).blob();
+   if(await digest(dlc)!==fields.manifest.dlc.adaptedSha256||await digest(zip)!==fields.manifest.sourceZip.sha256)throw Error('Package verification failed for '+h.name);
+   const saved=await GTAUserMods.save({...fields,originalZip:zip,originalDlc:dlc,adaptedDlc:dlc});
+   if(saved.id!==h.id)throw Error('Unexpected package ID for '+h.name);
+ }
+ const query=new URLSearchParams(location.search);
+ if(query.get('activity')==='showdown' && !heroes.some(h=>h.key==='jackedkyle' && h.animationPackage)){
+   throw Error('Heroes Showdown needs the Jacked Kyle model and animation packs. Open /arena to play with three heroes.');
+ }
+ if(query.get('activity')==='showdown'){
+   sessionStorage.setItem('arena-view-on-restart',JSON.stringify(['279','5','1']));
+ }else if(query.get('activity')==='manhunt'){
+   const requested=query.get('wanted'), stars=/^[0-5]$/.test(requested)?requested:'1';
+   sessionStorage.setItem('arena-view-on-restart',JSON.stringify(['128','0','0',stars]));
+ }else if(query.get('activity')==='daily'){
+   sessionStorage.setItem('arena-view-on-restart',JSON.stringify(['64','0','0']));
+ }else if(query.get('fighter')==='jackedkyle' && heroes.some(h=>h.key==='jackedkyle')){
+   sessionStorage.setItem('arena-view-on-restart',JSON.stringify([query.get('wanted')==='5'?'56':'17','4','1']));
+ }
+ const ids=packages.map(h=>h.id), first=heroes[0];
+ const graphics=arenaGraphics.get(new URLSearchParams(location.search).get('graphics')).settings;
+ const q=new URLSearchParams({
+   mode:'sandbox',trainer:'1',poseproof:'4',usermod:first.id,modmodel:first.model,
+   modpackages:JSON.stringify(ids),intro:'0',...graphics
+ });
+ location.replace('/game.html?'+q+'#arena');
+}catch(error){
+ status.textContent=error.message;document.querySelector('progress').remove();
+ fetch('/__arena_event',{method:'POST',body:JSON.stringify({type:'installation_error',message:error.message})}).catch(()=>{});
+}
+</script></html>

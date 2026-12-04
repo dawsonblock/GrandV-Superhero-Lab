@@ -1,0 +1,31 @@
+# Local game packages and model authoring inputs
+/packages/
+*.zip
+*.rpf
+*.wasm
+*.blend
+*.blend1
+*.ycd
+*.ydd
+*.yft
+*.ymt
+*.ytd
+
+# Local playtest recordings, scratch output and planning
+/*.jpg
+/*.png
+/*.mp4
+/patched-check.js
+/NPC AI Plan.md
+*.log
+
+# Tool outputs and local configuration
+.DS_Store
+__pycache__/
+*.py[cod]
+bin/
+obj/
+node_modules/
+.venv/
+.env
+.env.*
