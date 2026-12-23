@@ -164,3 +164,15 @@ The four-hero configuration was also played in GrandV on Apple Silicon. In one c
 | The four-hero matchup is unavailable | Add both Kyle archives, rerun `node prepare_models.mjs`, restart the proxy, and reopen the arena so the browser mounts the new roster. |
 | The camera keys do nothing | Select **Free camera** and click the game view. If the game captured the pointer, press **Esc** before selecting a camera control. |
 | The proxy reports “GrandV runtime differs” | Check the exact mirror build. The proxy inserts the arena at specific points in that version’s scripts. |
+
+## Architecture and verification boundary
+
+```mermaid
+flowchart LR
+ A["Arena menu and input"] --> B["Controller and match state"]
+ B --> C["Arena scene and simulated actors"]
+ C --> D["Camera and witness interfaces"]
+ D --> E["Local event and result display"]
+```
+
+The controller, movement and witness routines run separately from the installed game engine and externally obtained model packs. Treat mocked tests, screenshots, and real runtime playtests as different evidence. Tests for the JavaScript modules cover component behavior; a successful mock test does not establish every animation or runtime behavior. The native Windows SuperheroArena project is separate from this browser lab. This update changes documentation only and does not add game assets or third-party models.
