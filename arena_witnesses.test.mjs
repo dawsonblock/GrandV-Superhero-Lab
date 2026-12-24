@@ -74,6 +74,38 @@ test('nearby gunfire interrupts a civilian immediately and repeated noise does n
   assert.deepEqual(event('npc_roster').people[2].facts,[]);
 });
 
+test('heard-only witnesses inside wall range skip the sightline raycast',()=>{
+  const events=[],casts=[];
+  const positions=[[0,0,0],[0,30,0]];
+  const ops={now:()=>1000,eye:id=>positions[id],forward:()=>[0,1,0],
+    visible:(a,b,id)=>{casts.push(id);return true;},
+    living:()=>true,ready:()=>true,act:()=>true,resume(){}};
+  const ai=createArenaWitnesses(ops,e=>events.push(e));
+  positions.forEach((_,id)=>ai.add({id},'Civilian','W'+id));
+  ai.observe('blast',[0,10,0]);ai.tick(1000,true);
+  assert.deepEqual(casts,[0]);
+  const people=events.filter(e=>e.type==='npc_roster').at(-1).people;
+  assert.equal(people[0].facts[0].sense,'saw');
+  assert.equal(people[1].facts[0].sense,'heard');
+  assert.equal(people[1].facts[0].kind,'noise');
+});
+
+test('a sight-only kind never asks for heading or liveness past its range',()=>{
+  const calls={living:[],forward:[],visible:[]};
+  const positions=[[0,0,0],[0,50,0]];
+  const ops={now:()=>1000,eye:id=>positions[id],
+    forward:id=>{calls.forward.push(id);return [0,1,0];},
+    visible:(a,b,id)=>{calls.visible.push(id);return true;},
+    living:w=>{calls.living.push(w.id);return true;},
+    ready:()=>true,act:()=>true,resume(){}};
+  const ai=createArenaWitnesses(ops,e=>e);
+  positions.forEach((_,id)=>ai.add({id},'Civilian','W'+id));
+  ai.observe('release',[0,10,0]);
+  assert.deepEqual(calls.living,[0]);
+  assert.deepEqual(calls.forward,[0]);
+  assert.deepEqual(calls.visible,[0]);
+});
+
 test('officers can name a new caller immediately and after a full buffer of later sounds',()=>{
   let send=true;
   const squad={tick(people,now,fight,receive){

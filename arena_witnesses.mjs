@@ -26,18 +26,18 @@ export function createArenaWitnesses(ops, emit) {
   }
   function observe(kind, point, participants=[]) {
     if(!facts[kind] || !point?.every(Number.isFinite))return;
-    const time=ops.now(), id=++sequence;
+    const time=ops.now(), id=++sequence, loud=!!facts[kind][1];
     for(const w of people){
-      if(!w.available || participants.includes(w.entity.id) || !ops.living(w.entity))continue;
+      if(!w.available || participants.includes(w.entity.id))continue;
       const eye=ops.eye(w.entity.id), delta=point.map((v,i)=>v-eye[i]);
-      const distance=Math.hypot(...delta);
-      if(distance>58)continue;
+      const distance=Math.hypot(delta[0],delta[1],delta[2]);
+      if(distance>(loud?58:36))continue;
+      if(!ops.living(w.entity))continue;
       const ahead=ops.forward(w.entity.id);
       const facing=delta[0]*ahead[0]+delta[1]*ahead[1]>=.25*Math.hypot(delta[0],delta[1]);
       const sight=distance<=36 && facing;
-      const loud=!!facts[kind][1];
       if(!sight && !loud)continue;
-      const clear=ops.visible(eye,point,w.entity.id,participants);
+      const clear=(sight || distance>28) && ops.visible(eye,point,w.entity.id,participants);
       const seen=sight && clear;
       if(!seen && (!loud || distance>(clear?58:28)))continue;
       const sense=seen?'saw':'heard';
